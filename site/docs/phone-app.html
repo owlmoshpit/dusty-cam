@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#e9dfcd">
+    <meta name="description" content="How the dustyphone Android app talks to a DustyCam camera: a BLE session for control, a hand-off to the phone's Wi-Fi hotspot for data, one radio at a time, and the camera's own path to the sensorhub server.">
+    <title>DustyCam — How the phone app works</title>
+    <style>
+      :root {
+        --bone: #e9dfcd;
+        --paper: #fbf6ed;
+        --ink: #292925;
+        --muted: #5d594f;
+        --line: #bfb49f;
+        --clay: #934333;
+        --clay-deep: #703022;
+        --sage: #667258;
+        --sage-deep: #42503d;
+        --grid: rgba(41, 41, 37, .075);
+        --radius: 2px;
+        --shadow: 5px 5px 0 var(--ink);
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bone);
+        color: var(--ink);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      a { color: inherit; }
+      a:focus-visible, button:focus-visible { outline: 3px solid var(--clay-deep); outline-offset: 4px; }
+      .page { overflow: hidden; }
+      .wrap { width: min(1160px, calc(100% - 40px)); margin: 0 auto; }
+      .eyebrow, .kicker {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        color: var(--muted);
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+      }
+      .eyebrow::before, .kicker::before { width: 22px; height: 2px; background: var(--clay); content: ""; }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        padding: .7rem 1rem;
+        border: 2px solid var(--ink);
+        border-radius: var(--radius);
+        background: var(--clay);
+        box-shadow: 3px 3px 0 var(--ink);
+        color: var(--paper);
+        font-size: .82rem;
+        font-weight: 800;
+        letter-spacing: .03em;
+        text-decoration: none;
+        text-transform: uppercase;
+        transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+      }
+      .button:hover { background: var(--clay-deep); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+
+      .site-header { border-bottom: 1px solid var(--line); }
+      .masthead {
+        display: flex;
+        min-height: 76px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+      }
+      .brand { display: inline-flex; align-items: center; gap: .62rem; color: var(--ink); font-size: 1.2rem; font-weight: 900; letter-spacing: -.06em; text-decoration: none; }
+      .brand-mark { display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid var(--ink); background: var(--clay); color: var(--paper); }
+      .brand-mark svg { width: 19px; height: 19px; }
+      .nav-list { display: flex; align-items: center; gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
+      .nav-list a { font-size: .78rem; font-weight: 700; text-decoration: none; text-transform: uppercase; }
+      .nav-list a:not(.button) { border-bottom: 2px solid transparent; padding: .35rem 0; }
+      .nav-list a:not(.button):hover, .nav-list a[aria-current="page"] { border-bottom-color: var(--clay); }
+      .nav-toggle { display: none; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+
+      .hero { position: relative; padding: clamp(3rem, 7vw, 6rem) 0 3.5rem; }
+      .hero::before {
+        position: absolute; z-index: -1; inset: 0 0 auto; height: 100%; opacity: .7;
+        background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+        background-position: center; background-size: 38px 38px; content: "";
+        mask-image: linear-gradient(to bottom, black, transparent 78%);
+      }
+      h1, h2, h3, p { margin-top: 0; }
+      h1 { max-width: 760px; margin-bottom: 1.2rem; font-family: Georgia, "Times New Roman", serif; font-size: clamp(3rem, 6.4vw, 5.8rem); font-weight: 400; letter-spacing: -.07em; line-height: .9; }
+      h1 em { color: var(--clay-deep); font-style: normal; }
+      .hero-copy { max-width: 680px; color: #3c3732; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.12rem, 1.7vw, 1.36rem); line-height: 1.45; }
+      .hero-note { margin-top: 1.65rem; color: var(--muted); font-size: .74rem; }
+      .hero-note strong { color: var(--ink); }
+
+      section { padding: clamp(3.5rem, 7vw, 6rem) 0; }
+      section + section { border-top: 1px solid var(--line); }
+      .section-heading { display: grid; grid-template-columns: 1fr minmax(260px, 420px); gap: 2rem; align-items: end; margin-bottom: 2.4rem; }
+      h2 { max-width: 760px; margin-bottom: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 4.4vw, 3.8rem); font-weight: 400; letter-spacing: -.06em; line-height: .96; }
+      h3 { margin-bottom: .65rem; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
+      .section-intro { margin: 0; color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: 1.12rem; }
+
+      .doc-grid { display: grid; grid-template-columns: minmax(300px, .9fr) minmax(0, 1.1fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
+      .doc-grid--flip > .figure { order: -1; }
+      .prose { max-width: 560px; }
+      .prose p, .prose li { color: #3c3732; font-size: .92rem; }
+      .prose p { margin-bottom: 1rem; }
+      .prose strong { color: var(--ink); }
+      .prose code, td code, .stage code { padding: .05em .3em; border: 1px solid var(--line); background: var(--paper); font-size: .86em; }
+      .prose ol, .prose ul { padding-left: 1.3rem; }
+      .prose li { margin-bottom: .45rem; }
+      .callout { padding: 1.2rem 1.3rem; border: 2px solid var(--ink); background: var(--paper); box-shadow: var(--shadow); }
+      .callout p { margin: 0; color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: 1.08rem; }
+      .callout p strong { color: var(--ink); }
+      .callout + .callout { margin-top: 1.6rem; }
+
+      .figure { margin: 0; padding: 1rem; border: 2px solid var(--ink); background: var(--paper); box-shadow: var(--shadow); }
+      .figure figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; padding: 0 .3rem .7rem; }
+      .figure figcaption strong { font-size: .76rem; letter-spacing: .04em; text-transform: uppercase; }
+      .figure figcaption span { color: var(--muted); font-size: .65rem; text-align: right; }
+      .figure svg { display: block; width: 100%; height: auto; }
+      .figure--narrow { max-width: 600px; }
+      .figure-note { margin: .7rem .3rem 0; color: var(--muted); font-size: .7rem; line-height: 1.4; }
+
+      /* diagram vocabulary (SVG) */
+      .d-shadow { fill: var(--ink); }
+      .d-box { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+      .d-box--bone { fill: var(--bone); }
+      .d-box--ink { fill: var(--ink); stroke: var(--ink); }
+      .d-band--ble { fill: var(--sage-deep); }
+      .d-band--wifi { fill: var(--clay); }
+      .d-pill { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+      .d-pill--ble { fill: var(--sage-deep); }
+      .d-pill--wifi { fill: var(--clay); }
+      .d-pill--ink { fill: var(--ink); }
+      .d-title { fill: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 18px; font-weight: 800; letter-spacing: .02em; }
+      .d-head { fill: var(--paper); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+      .d-text { fill: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+      .d-text--bold { font-weight: 800; }
+      .d-muted { fill: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+      .d-label { fill: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 800; }
+      .d-text--sm { font-size: 13px; }
+      .d-text--paper { fill: var(--paper); }
+      .d-line { fill: none; stroke: var(--ink); stroke-width: 2; }
+      .d-line--thin { stroke-width: 1.5; }
+      .d-line--dash { stroke-dasharray: 6 5; }
+      .d-line--ble { stroke: var(--sage-deep); }
+      .d-line--wifi { stroke: var(--clay); }
+      .d-life { stroke: var(--line); stroke-width: 2; stroke-dasharray: 4 6; }
+      .d-arrow { fill: var(--ink); }
+      .d-barrier { fill: var(--ink); }
+      .d-barrier-text { fill: var(--paper); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+      .d-byte { fill: var(--bone); stroke: var(--ink); stroke-width: 2; }
+      .d-byte--hdr { fill: var(--sage); }
+      .d-byte--bin { fill: var(--clay); }
+
+      .pipeline { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 1.4rem; }
+      .pipeline::before { position: absolute; top: 18px; right: 6%; left: 6%; height: 1px; background: var(--ink); content: ""; }
+      .stage { position: relative; padding-right: .6rem; }
+      .stage-dot { display: block; width: 37px; height: 37px; margin-bottom: 1rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--bone); }
+      .stage:first-child .stage-dot { background: var(--clay); }
+      .stage:last-child .stage-dot { background: var(--sage); }
+      .stage b { display: block; font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
+      .stage small { display: block; margin-top: .3rem; color: var(--muted); font-size: .68rem; line-height: 1.35; }
+
+      .status-table { width: 100%; border-collapse: collapse; border-top: 2px solid var(--ink); font-size: .8rem; }
+      .status-table th, .status-table td { padding: .75rem .6rem .75rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+      .status-table th { color: var(--muted); font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; }
+      .status-table td:first-child { width: 34%; font-weight: 800; }
+      .status-table .verdict { display: inline-block; padding: .18rem .45rem; border: 1px solid var(--ink); font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+      .verdict--pass { background: var(--sage); color: var(--paper); }
+      .verdict--once { background: var(--bone); }
+      .verdict--open { background: var(--clay); color: var(--paper); }
+
+      .manifest { border-top: 2px solid var(--ink); background: var(--paper); }
+      .manifest-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 7vw, 8rem); }
+      .manifest h2 { margin-top: .7rem; }
+      .link-list { margin: 0; padding: 0; list-style: none; }
+      .link-list li { border-bottom: 1px solid var(--line); }
+      .link-list a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.05rem 0; font-size: .88rem; font-weight: 800; text-decoration: none; }
+      .link-list a:hover { color: var(--clay-deep); }
+      .link-list span { color: var(--clay); font-size: 1.3rem; }
+
+      .site-footer { padding: 2rem 0; background: var(--ink); color: var(--paper); }
+      .site-footer .brand { color: var(--paper); }
+      .site-footer a:focus-visible { outline-color: var(--paper); }
+      .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+      .footer-row p { margin: 0; color: #d5cab9; font-size: .71rem; }
+      .footer-row a { font-size: .72rem; font-weight: 800; }
+
+      @media (max-width: 860px) {
+        .doc-grid { grid-template-columns: 1fr; }
+        .doc-grid--flip > .figure { order: 0; }
+        .figure { max-width: 620px; }
+        .pipeline { grid-template-columns: repeat(2, 1fr); gap: 1rem .5rem; }
+        .pipeline::before { display: none; }
+      }
+
+      @media (max-width: 760px) {
+        .wrap { width: min(100% - 28px, 620px); }
+        .masthead { min-height: 64px; }
+        .nav-toggle { display: block; }
+        .site-nav { position: absolute; z-index: 20; top: 64px; right: 14px; left: 14px; display: none; padding: 1rem; border: 2px solid var(--ink); background: var(--paper); box-shadow: var(--shadow); }
+        .site-nav[data-open="true"] { display: block; }
+        .nav-list { flex-direction: column; align-items: stretch; gap: .2rem; }
+        .nav-list a:not(.button) { display: block; padding: .7rem 0; }
+        .nav-list .button { margin-top: .5rem; }
+        .hero { padding-top: 3rem; }
+        .section-heading, .manifest-grid { grid-template-columns: 1fr; }
+        h1 { font-size: clamp(2.8rem, 13vw, 4.6rem); }
+        .figure { padding: .7rem; }
+        .figure figcaption { align-items: flex-start; flex-direction: column; gap: .2rem; }
+        .figure figcaption span { text-align: left; }
+        .pipeline { grid-template-columns: 1fr; gap: .1rem; margin-top: 1.2rem; }
+        .pipeline::before { display: block; top: 19px; right: auto; bottom: 19px; left: 18px; width: 1px; height: auto; }
+        .stage { display: grid; grid-template-columns: 52px 1fr; padding: 0 0 .75rem; }
+        .stage-dot { grid-row: span 2; margin: 0; }
+        .stage small { margin-top: .15rem; }
+        .status-table { font-size: .74rem; }
+        .status-table td:first-child { width: 40%; }
+        .footer-row { align-items: flex-start; flex-direction: column; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="site-header">
+        <div class="wrap masthead">
+          <a class="brand" href="../index.html" aria-label="DustyCam home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+            </span>
+            dustycam
+          </a>
+          <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+          <nav class="site-nav" id="site-nav" data-open="false" aria-label="Main navigation">
+            <ul class="nav-list">
+              <li><a href="../index.html#approach">Approach</a></li>
+              <li><a href="../index.html#cameras">Cameras</a></li>
+              <li><a href="../index.html#field-notes">Field notes</a></li>
+              <li><a href="#top" aria-current="page">Phone app</a></li>
+              <li><a class="button" href="https://github.com/owlmoshpit/dusty-cam">View on GitHub ↗</a></li>
+            </ul>
+          </nav>
+        </div>
+      </header>
+
+      <main id="top">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="wrap">
+            <p class="eyebrow">Field manual · dustyphone</p>
+            <h1 id="hero-title">One radio <em>at a time.</em></h1>
+            <p class="hero-copy">A DustyCam field camera is asleep almost all the time. <strong>dustyphone</strong> is the owner's Android app for the few minutes it is awake: provision a new camera in the field, read and edit its tuning, and look at what it has recorded — with no Wi-Fi and no cell coverage. It does that over Bluetooth Low Energy, hands the camera to the phone's own Wi-Fi hotspot when there is real data to move, and brings it back. The camera never runs both radios at once.</p>
+            <p class="hero-note"><strong>Status as of 2026-09-16.</strong> Everything on this page is taken from the plan, the status log and the source linked at the bottom; the numbers are bench measurements on a XIAO ESP32S3 Sense (<code>xiaocam1</code>) and a Pixel 6, not estimates.</p>
+          </div>
+        </section>
+
+        <section id="system" aria-labelledby="system-title">
+          <div class="wrap">
+            <div class="section-heading">
+              <div><p class="kicker">The system</p><h2 id="system-title">Three parties, and the phone is the network.</h2></div>
+              <p class="section-intro">The camera has one BLE stack and one Wi-Fi stack and only ever holds one of them up. The app talks to the camera; the camera talks to the server; the app never talks to the server.</p>
+            </div>
+            <div class="doc-grid">
+              <div class="prose">
+                <p><strong>Why sequential radios.</strong> On the ESP32-S3 the Bluetooth controller, the Wi-Fi driver and the camera sensor all compete for the same internal SRAM. Running BLE and Wi-Fi together would turn that budget into a measurement instead of a guarantee. The design rule (decided 2026-09-15) is the ordinary IoT split: <strong>BLE for onboarding and control, Wi-Fi for data, never both.</strong> Switching is a full stop and de-initialisation of one stack before the other is started — <code>nimble_port_stop</code>/<code>nimble_port_deinit</code> down to an idle BT controller, and a full <code>esp_wifi</code> stop and deinit on the way back — so the live sets are only ever <em>BLE + camera</em> or <em>Wi-Fi + camera + TLS</em>. Timer wakes never touch a radio at all; they judge and spool to the SD card.</p>
+                <p><strong>Where the radios come from.</strong> A button press or a cold boot opens a window: the camera advertises BLE as <code>dc-&lt;device&gt;</code> for <code>ble_adv_s</code> (120 s; 600 s when unprovisioned). A linked phone extends the window and can ask for a handoff to Wi-Fi at any time. If no phone links before the window ends, the camera hands <em>itself</em> to Wi-Fi and runs the ordinary contact — so the app is optional and the button still works on its own. Every window ends with both radios de-initialised before deep sleep.</p>
+                <p><strong>The phone is the network.</strong> The camera's Wi-Fi credentials are the owner's phone hotspot (identity, tier 1). Whether the app asked for the handoff or the camera did it alone, the camera joins that hotspot; the phone routes it over cell to the sensorhub's Funnel endpoint (TLS, <code>X-Token</code>) and the blob gate forwards to <code>ingest</code>. The camera is the config sync agent: an edit made over BLE is pushed at the next contact, and the server wins a real conflict.</p>
+                <p><strong>Which cameras.</strong> The BLE path is the XIAO ESP32S3 (<code>xiaocam1</code>). The OpenMV N6's STM32N657 has no BLE radio, so it uses only the server path on the right of the map (its LoRa reporting is a separate channel not shown here).</p>
+              </div>
+              <figure class="figure">
+                <figcaption><strong>System map</strong><span>One radio up at a time · handoff both ways</span></figcaption>
+                <svg viewBox="0 0 560 1000" role="img" aria-labelledby="map-title map-desc">
+                  <title id="map-title">dustyphone system map</title>
+                  <desc id="map-desc">Three stacked boxes. Top: the camera (xiaocam1, XIAO ESP32S3 Sense) with a radio state strip SLEEP to BLE to WIFI and back, and two radio blocks, NimBLE peripheral and Wi-Fi station, separated by a solid barrier labelled one radio at a time. Middle: the Android phone running dustyphone, with a BLE central block and a hotspot block, and the app-side states BLE, HANDOFF, WIFI, RETURNING, LOST. Bottom: the sensorhub server, blobgate forwarding to ingest. A BLE link joins the camera's NimBLE block to the phone's BLE central; a Wi-Fi link joins the camera's Wi-Fi block to the phone's hotspot; the hotspot's cell uplink continues down to the sensorhub. The app itself never talks to the server.</desc>
+                  <defs>
+                    <marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0 0 L10 5 L0 10 z"/></marker>
+                  </defs>
+
+                  <!-- camera -->
+                  <rect class="d-shadow" x="21" y="21" width="528" height="416"/>
+                  <rect class="d-box" x="16" y="16" width="528" height="416"/>
+                  <text class="d-title" x="32" y="46">CAMERA · xiaocam1</text>
+                  <text class="d-muted" x="528" y="46" text-anchor="end">XIAO ESP32S3 Sense</text>
+                  <text class="d-muted" x="32" y="66">OpenMV N6 has no BLE radio: server path only</text>
+
+                  <!-- radio state strip -->
+                  <text class="d-muted" x="130" y="90" text-anchor="middle">button · cold boot</text>
+                  <text class="d-muted" x="365" y="90" text-anchor="middle">wifi.up · contact</text>
+                  <rect class="d-pill" x="32" y="96" width="90" height="34"/>
+                  <text class="d-label" x="77" y="118" text-anchor="middle">SLEEP</text>
+                  <rect class="d-pill d-pill--ble" x="210" y="96" width="90" height="34"/>
+                  <text class="d-label d-text--paper" x="255" y="118" text-anchor="middle">BLE</text>
+                  <rect class="d-pill d-pill--wifi" x="430" y="96" width="90" height="34"/>
+                  <text class="d-label d-text--paper" x="475" y="118" text-anchor="middle">WIFI</text>
+                  <line class="d-line" x1="122" y1="107" x2="208" y2="107" marker-end="url(#map-arrow)"/>
+                  <path class="d-line" d="M210 121 H160 V146 H77 V132" marker-end="url(#map-arrow)"/>
+                  <line class="d-line" x1="300" y1="106" x2="428" y2="106" marker-end="url(#map-arrow)"/>
+                  <line class="d-line" x1="430" y1="121" x2="302" y2="121" marker-end="url(#map-arrow)"/>
+                  <text class="d-muted" x="120" y="162" text-anchor="middle">window over · live</text>
+                  <text class="d-muted" x="365" y="162" text-anchor="middle">POST /ble · phase ends</text>
+                  <text class="d-muted" x="32" y="188">No phone linked when the 120 s window ends: WIFI on its own.</text>
+                  <text class="d-muted" x="32" y="206">Timer wakes never touch a radio; they spool to the SD card.</text>
+
+                  <!-- storage / sensor / nvs -->
+                  <rect class="d-box d-box--bone" x="32" y="222" width="156" height="40"/>
+                  <text class="d-text" x="110" y="247" text-anchor="middle">SD spool · frames</text>
+                  <rect class="d-box d-box--bone" x="202" y="222" width="156" height="40"/>
+                  <text class="d-text" x="280" y="247" text-anchor="middle">sensor · lazy init</text>
+                  <rect class="d-box d-box--bone" x="372" y="222" width="156" height="40"/>
+                  <text class="d-text" x="450" y="247" text-anchor="middle">NVS · ident, cfg</text>
+
+                  <!-- radios -->
+                  <rect class="d-box" x="32" y="280" width="228" height="134"/>
+                  <rect class="d-band--ble" x="33" y="281" width="226" height="28"/>
+                  <text class="d-head" x="146" y="300" text-anchor="middle">NimBLE peripheral</text>
+                  <text class="d-text d-text--sm" x="44" y="330">GATT: cmd rsp data evt</text>
+                  <text class="d-text d-text--sm" x="44" y="350">adv dc-&lt;device&gt;, fixed addr</text>
+                  <text class="d-text d-text--sm" x="44" y="370">HMAC-SHA256 owner key</text>
+                  <text class="d-text d-text--sm" x="44" y="390">MTU 517 · 244 B notifies</text>
+
+                  <rect class="d-barrier" x="270" y="280" width="20" height="134"/>
+                  <text class="d-barrier-text" transform="translate(284 347) rotate(-90)" text-anchor="middle">ONE AT A TIME</text>
+
+                  <rect class="d-box" x="300" y="280" width="228" height="134"/>
+                  <rect class="d-band--wifi" x="301" y="281" width="226" height="28"/>
+                  <text class="d-head" x="414" y="300" text-anchor="middle">Wi-Fi station</text>
+                  <text class="d-text d-text--sm" x="312" y="330">joins the phone hotspot</text>
+                  <text class="d-text d-text--sm" x="312" y="350">HTTP :8266 · beacon :8267</text>
+                  <text class="d-text d-text--sm" x="312" y="370">TLS to sensorhub (contact)</text>
+                  <text class="d-text d-text--sm" x="312" y="390">stop + deinit when done</text>
+
+                  <!-- links camera <-> phone -->
+                  <line class="d-line d-line--ble" x1="146" y1="432" x2="146" y2="556" marker-start="url(#map-arrow)" marker-end="url(#map-arrow)"/>
+                  <text class="d-label" x="158" y="466">BLE link</text>
+                  <text class="d-muted" x="158" y="484">framed JSON + JPEG</text>
+                  <text class="d-muted" x="158" y="500">65–85 KB/s measured</text>
+                  <line class="d-line d-line--wifi" x1="414" y1="432" x2="414" y2="556" marker-start="url(#map-arrow)" marker-end="url(#map-arrow)"/>
+                  <text class="d-label" x="426" y="466">Wi-Fi link</text>
+                  <text class="d-muted" x="426" y="484">beacon, /status</text>
+                  <text class="d-muted" x="426" y="500">/spool, /stream</text>
+                  <line class="d-line d-line--thin d-line--dash" x1="166" y1="536" x2="394" y2="536" marker-start="url(#map-arrow)" marker-end="url(#map-arrow)"/>
+                  <text class="d-muted" x="280" y="528" text-anchor="middle">handoff: wifi.up → · ← POST /ble</text>
+
+                  <!-- phone -->
+                  <rect class="d-shadow" x="21" y="561" width="528" height="234"/>
+                  <rect class="d-box" x="16" y="556" width="528" height="234"/>
+                  <text class="d-title" x="32" y="586">PHONE · dustyphone</text>
+                  <text class="d-muted" x="528" y="586" text-anchor="end">Android · Pixel 6</text>
+
+                  <rect class="d-box" x="32" y="602" width="220" height="100"/>
+                  <rect class="d-band--ble" x="33" y="603" width="218" height="28"/>
+                  <text class="d-head" x="142" y="622" text-anchor="middle">BLE central</text>
+                  <text class="d-text" x="44" y="652">DustyLink · Framer</text>
+                  <text class="d-text" x="44" y="672">GattQueue · Crypto</text>
+                  <text class="d-text" x="44" y="692">reconnects by address</text>
+
+                  <rect class="d-box" x="308" y="602" width="220" height="100"/>
+                  <rect class="d-band--wifi" x="309" y="603" width="218" height="28"/>
+                  <text class="d-head" x="418" y="622" text-anchor="middle">Hotspot AP · 2.4 GHz</text>
+                  <text class="d-text" x="320" y="652">CamHttp → :8266</text>
+                  <text class="d-text" x="320" y="672">Beacon ← udp :8267</text>
+                  <text class="d-text" x="320" y="692">routes camera → cell</text>
+
+                  <text class="d-muted" x="32" y="726">app state (Session.java)</text>
+                  <rect class="d-pill d-pill--ble" x="32" y="736" width="50" height="30"/>
+                  <text class="d-label d-text--paper" x="57" y="756" text-anchor="middle">BLE</text>
+                  <line class="d-line d-line--thin" x1="82" y1="751" x2="106" y2="751" marker-end="url(#map-arrow)"/>
+                  <rect class="d-pill" x="108" y="736" width="82" height="30"/>
+                  <text class="d-label" x="149" y="756" text-anchor="middle">HANDOFF</text>
+                  <line class="d-line d-line--thin" x1="190" y1="751" x2="214" y2="751" marker-end="url(#map-arrow)"/>
+                  <rect class="d-pill d-pill--wifi" x="216" y="736" width="58" height="30"/>
+                  <text class="d-label d-text--paper" x="245" y="756" text-anchor="middle">WIFI</text>
+                  <line class="d-line d-line--thin" x1="274" y1="751" x2="298" y2="751" marker-end="url(#map-arrow)"/>
+                  <rect class="d-pill" x="300" y="736" width="100" height="30"/>
+                  <text class="d-label" x="350" y="756" text-anchor="middle">RETURNING</text>
+                  <line class="d-line d-line--thin" x1="400" y1="751" x2="424" y2="751" marker-end="url(#map-arrow)"/>
+                  <rect class="d-pill d-pill--ink" x="426" y="736" width="58" height="30"/>
+                  <text class="d-label d-text--paper" x="455" y="756" text-anchor="middle">LOST</text>
+                  <text class="d-muted" x="32" y="782">RETURNING → BLE on reconnect · LOST: press the button</text>
+
+                  <!-- phone -> server -->
+                  <line class="d-line d-line--wifi" x1="505" y1="702" x2="505" y2="846" marker-end="url(#map-arrow)"/>
+                  <text class="d-label" x="494" y="816" text-anchor="end">cell uplink</text>
+                  <text class="d-muted" x="494" y="834" text-anchor="end">TLS · X-Token · the app never talks to the server</text>
+
+                  <!-- sensorhub -->
+                  <rect class="d-shadow" x="21" y="855" width="528" height="136"/>
+                  <rect class="d-box" x="16" y="850" width="528" height="136"/>
+                  <text class="d-title" x="32" y="880">SENSORHUB</text>
+                  <text class="d-muted" x="528" y="880" text-anchor="end">config sync: server wins a conflict</text>
+                  <rect class="d-box d-box--bone" x="32" y="896" width="150" height="76"/>
+                  <text class="d-text d-text--bold" x="107" y="918" text-anchor="middle">blobgate</text>
+                  <text class="d-muted" x="107" y="936" text-anchor="middle">Funnel :10000</text>
+                  <text class="d-muted" x="107" y="952" text-anchor="middle">LAN :8089</text>
+                  <line class="d-line" x1="182" y1="934" x2="212" y2="934" marker-end="url(#map-arrow)"/>
+                  <rect class="d-box d-box--bone" x="214" y="896" width="314" height="76"/>
+                  <text class="d-text d-text--bold" x="226" y="914">ingest :8088</text>
+                  <text class="d-muted" x="226" y="931">GET /config · POST /config (push)</text>
+                  <text class="d-muted" x="226" y="947">POST /telemetry · POST /blob/&lt;id&gt;/frame</text>
+                  <text class="d-muted" x="226" y="963">GET /firmware/&lt;id&gt;/version</text>
+                </svg>
+                <p class="figure-note">Ports and endpoints from <code>docs/camera_standard.md</code> §4; radio states from <code>radio.c</code>; app states from <code>Session.java</code>.</p>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <section id="ble" aria-labelledby="ble-title">
+          <div class="wrap">
+            <div class="section-heading">
+              <div><p class="kicker">The BLE session</p><h2 id="ble-title">One service, framed JSON, an owner key.</h2></div>
+              <p class="section-intro">A custom GATT service with one write characteristic (<code>cmd</code>) and three notify streams (<code>rsp</code>, <code>data</code>, <code>evt</code>). Requests and replies are JSON in the same shapes the HTTP control plane uses; images travel as framed binary.</p>
+            </div>
+            <div class="pipeline" aria-label="BLE session steps in order">
+              <div class="stage"><i class="stage-dot"></i><b>Connect</b><small><code>connectGatt</code> to the camera's fixed static address; status-133 retry in <code>GattQueue</code>.</small></div>
+              <div class="stage"><i class="stage-dot"></i><b>Discover</b><small>Find service <code>7d1e0001-…</code> and its five characteristics.</small></div>
+              <div class="stage"><i class="stage-dot"></i><b>Notify</b><small>Enable notifications on <code>rsp</code>, <code>data</code> and <code>evt</code>.</small></div>
+              <div class="stage"><i class="stage-dot"></i><b>MTU</b><small><code>requestMtu(517)</code>, then high connection priority.</small></div>
+              <div class="stage"><i class="stage-dot"></i><b>Info</b><small>Read <code>info</code> (no auth): device, version, <code>cfg</code>, provisioned flag, nonce, <code>proto</code> — unknown <code>proto</code> is refused.</small></div>
+              <div class="stage"><i class="stage-dot"></i><b>Auth</b><small><code>hello</code> exchanges nonces; <code>auth</code> sends HMAC-SHA256(<code>ble_key</code>, camera nonce ‖ phone nonce).</small></div>
+              <div class="stage"><i class="stage-dot"></i><b>Ready</b><small><code>request(op, args)</code> correlated by a rolling id 1…255; id 0 is reserved for events.</small></div>
+            </div>
+            <div class="doc-grid doc-grid--flip" style="margin-top: 2.6rem;">
+              <div class="prose">
+                <p><strong>What the framing buys.</strong> BLE notifications have no message boundaries and no request correlation. Every write and every notify carries a 4-byte header — <code>[id u8][flags u8][idx u16 LE]</code> — so a reply can be matched to its request, a long message can be split across fragments in order, and a stream of thumbnails cannot be confused with a status reply. The bench found that 514-byte notifies at MTU 517 never reached the Pixel 6 even though NimBLE reported success, so <strong>both sides cap frames at MTU 247, i.e. 244 B of value</strong>; at that size fragments arrive 100 % of the time at 65–85 KB/s. Binary transfers prefix the first fragment with <code>[total u32][crc32 u32]</code> and there is no per-fragment ACK: the link layer is ordered and reliable, so the receiver checks size and CRC once at the end and re-requests on a mismatch. Limits: request ≤ 4 KB, response ≤ 8 KB, data ≤ 512 KB. The same code exists twice — <code>ble_frame.c</code> in the firmware and <code>Framer.java</code> in the app — and both are host-tested without hardware.</p>
+                <p><strong>What the auth buys.</strong> The camera has no display, so LE pairing could only be “Just Works”: unauthenticated, plus pairing dialogs and bond-loss failures. Instead there is one 32-byte owner key (<code>[ble] key</code> in <code>~/.dusty/secrets.toml</code>, imported into the phone once from <code>dusty_phone.json</code>) and an HMAC-SHA256 challenge; NimBLE's security manager is compiled out. Every op except <code>hello</code> and <code>auth</code> answers <code>err:auth</code> until the challenge passes. The one unauthenticated write is <code>prov.set</code> on an <em>unprovisioned</em> camera (advertising <code>dc-new-…</code>), accepted once, in plaintext, inside its physical-presence window; on a provisioned camera the same op must arrive in an AES-256-GCM envelope under a session key derived from the two nonces.</p>
+                <p><strong>What runs over it.</strong> Status, the tuning schema and config (<code>cfg.schema</code>, <code>cfg.get</code>, <code>cfg.set</code>), provisioning, time sync, a Wi-Fi scan, the spool listing, 200×150 thumbnails decoded from the SD card without waking the sensor, a one-shot preview and a shoot-to-spool, events (<code>led</code>, <code>stage</code>, <code>cfg</code>, <code>bye</code>) — and the two handoff ops, <code>wifi.up</code> and <code>contact</code>. Full-resolution frames over BLE exist only as a slow fallback; they belong to the Wi-Fi phase.</p>
+              </div>
+              <figure class="figure figure--narrow">
+                <figcaption><strong>Wire frame</strong><span>Every cmd write and every rsp / data / evt notify</span></figcaption>
+                <svg viewBox="0 0 560 250" role="img" aria-labelledby="frame-title frame-desc">
+                  <title id="frame-title">BLE frame layout</title>
+                  <desc id="frame-desc">A byte strip: a 4-byte header of id (u8), flags (u8) and idx (u16 little-endian), followed by up to 240 bytes of payload, for a frame of at most 244 bytes. Flags are LAST 0x01, BIN 0x02, ERR 0x04. Below it, the first fragment of a binary transfer: the payload starts with total (u32 LE) and crc32 (u32 LE) before the raw bytes.</desc>
+                  <text class="d-muted" x="16" y="22">4 B header</text>
+                  <text class="d-muted" x="544" y="22" text-anchor="end">≤ 244 B of value (MTU capped at 247)</text>
+                  <rect class="d-byte d-byte--hdr" x="16" y="30" width="62" height="46"/>
+                  <text class="d-text d-text--bold d-text--paper" x="47" y="51" text-anchor="middle">id</text>
+                  <text class="d-muted d-text--paper" x="47" y="68" text-anchor="middle">u8</text>
+                  <rect class="d-byte d-byte--hdr" x="78" y="30" width="76" height="46"/>
+                  <text class="d-text d-text--bold d-text--paper" x="116" y="51" text-anchor="middle">flags</text>
+                  <text class="d-muted d-text--paper" x="116" y="68" text-anchor="middle">u8</text>
+                  <rect class="d-byte d-byte--hdr" x="154" y="30" width="96" height="46"/>
+                  <text class="d-text d-text--bold d-text--paper" x="202" y="51" text-anchor="middle">idx</text>
+                  <text class="d-muted d-text--paper" x="202" y="68" text-anchor="middle">u16 LE</text>
+                  <rect class="d-byte" x="250" y="30" width="294" height="46"/>
+                  <text class="d-text d-text--bold" x="397" y="51" text-anchor="middle">payload</text>
+                  <text class="d-muted" x="397" y="68" text-anchor="middle">≤ 240 B per fragment</text>
+                  <text class="d-muted" x="16" y="104">id: 1…255 rolling per request · 0 = events</text>
+                  <text class="d-muted" x="16" y="122">flags: 0x01 LAST · 0x02 BIN · 0x04 ERR</text>
+                  <text class="d-muted" x="16" y="140">idx: 0, 1, 2… per fragment; out of order = reject and reset</text>
+
+                  <text class="d-muted" x="16" y="176">first fragment of a data (BIN) transfer, payload:</text>
+                  <rect class="d-byte d-byte--bin" x="16" y="184" width="130" height="46"/>
+                  <text class="d-text d-text--bold d-text--paper" x="81" y="205" text-anchor="middle">total</text>
+                  <text class="d-muted d-text--paper" x="81" y="222" text-anchor="middle">u32 LE</text>
+                  <rect class="d-byte d-byte--bin" x="146" y="184" width="130" height="46"/>
+                  <text class="d-text d-text--bold d-text--paper" x="211" y="205" text-anchor="middle">crc32</text>
+                  <text class="d-muted d-text--paper" x="211" y="222" text-anchor="middle">u32 LE</text>
+                  <rect class="d-byte" x="276" y="184" width="268" height="46"/>
+                  <text class="d-text d-text--bold" x="410" y="205" text-anchor="middle">raw bytes…</text>
+                  <text class="d-muted" x="410" y="222" text-anchor="middle">no per-fragment ACK; checked once</text>
+                </svg>
+                <p class="figure-note">From <code>docs/phone_app_plan.md</code> §2 and the matching <code>ble_frame.h</code> / <code>Framer.java</code>. The 244 B cap is a bench finding, not a design choice.</p>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <section id="handoff" aria-labelledby="handoff-title">
+          <div class="wrap">
+            <div class="section-heading">
+              <div><p class="kicker">The handoff loop</p><h2 id="handoff-title">Bluetooth out, Wi-Fi in, and back by address.</h2></div>
+              <p class="section-intro">Thumbnails fit over BLE; full frames, an MJPEG stream and a drain do not. The app asks the camera to switch, follows it onto the hotspot, and asks for it back.</p>
+            </div>
+            <div class="doc-grid">
+              <div class="prose">
+                <p><strong>Going out.</strong> Tapping <em>View over Wi-Fi</em> (or <em>Contact</em>) sends <code>wifi.up</code> (or <code>contact</code>). The camera replies with <code>{"handoff":"wifi", "expect_ip", "back_in_s"}</code>, sends the event <code>bye reason:handoff</code>, terminates the link, and only then tears NimBLE down; <code>radio.c</code> asserts the BT controller is idle in the log at every transition. The app moves to <strong>HANDOFF</strong> and starts listening on UDP <code>:8267</code>.</p>
+                <p><strong>Finding it.</strong> Once the camera has joined the hotspot and its control plane is up it broadcasts a beacon once a second — <code>{"dc":1,"device","ip","port"}</code> — so the owner never types an IP. The first <code>GET /status</code> that answers puts the app in <strong>WIFI</strong>; on the bench that is about 2 s after the tap. In WIFI the app polls <code>/status</code> every 2 s for <code>radio</code>, <code>ble_back_in_s</code> and the drain counters, and can fetch <code>/spool</code>, <code>/thumb</code> and <code>/stream</code>. HTTP goes through <code>CamHttp</code>, which binds to a network only when that network's subnet actually contains the camera — a Pixel can be a Wi-Fi client on one subnet and a hotspot on another at the same time.</p>
+                <p><strong>Coming back.</strong> <em>Bring back to Bluetooth</em> sends <code>POST /ble</code>; the camera answers <code>{"ok":true,"radio":"ble","in_s":2}</code>, stops the HTTP server, stops and de-initialises Wi-Fi, re-initialises NimBLE and advertises on the same fixed address — measured 12 ms after Wi-Fi off. The app, now <strong>RETURNING</strong>, does a direct <code>connectGatt</code> to that address (3–5 s) rather than scanning: Android silently returns nothing after more than five scans in 30 s, so an address-filtered scan is only the fallback. <code>hello</code>/<code>auth</code> run again and the app is back in <strong>BLE</strong>. The camera guarantees at least 30 s of BLE after a <code>POST /ble</code> even if the original window has expired.</p>
+                <p><strong>Losing it.</strong> If the camera ends the window itself — <code>bye reason:window</code> or <code>live</code> — or a rescan times out, the app shows <strong>LOST</strong>: “press the camera's button”. The camera never depends on the app; an unexpected disconnect inside the window is a 30 s address-filtered rescan.</p>
+              </div>
+              <figure class="figure">
+                <figcaption><strong>Handoff cycle</strong><span>wifi.up → hotspot → POST /ble → reconnect</span></figcaption>
+                <svg viewBox="0 0 560 1040" role="img" aria-labelledby="seq-title seq-desc">
+                  <title id="seq-title">BLE to Wi-Fi handoff sequence</title>
+                  <desc id="seq-desc">A sequence diagram with two lifelines, the dustyphone app on the left and the camera on the right. The camera's lifeline is coloured by which radio is up: BLE, a gap while switching, Wi-Fi, another gap, then BLE again. Messages in order: the app sends the wifi.up request; the camera replies with a handoff object and a bye event and drops the link; the camera stops NimBLE until the controller is idle, joins the hotspot and starts its HTTP server and beacon; the beacon reaches the app over UDP 8267; the app fetches /status and enters the WIFI state, polls /status every 2 seconds and fetches spool, thumbnails and the stream; the app posts /ble; the camera replies, stops Wi-Fi, re-initialises NimBLE and advertises on the same address 12 milliseconds later; the app connects directly by address, runs hello and auth and is back in the BLE state. An alternative at the bottom: a bye event with reason window or live puts the app in LOST.</desc>
+                  <defs>
+                    <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0 0 L10 5 L0 10 z"/></marker>
+                  </defs>
+
+                  <!-- headers -->
+                  <rect class="d-shadow" x="34" y="20" width="150" height="40"/>
+                  <rect class="d-box" x="30" y="16" width="150" height="40"/>
+                  <text class="d-title" x="105" y="42" text-anchor="middle">dustyphone</text>
+                  <rect class="d-shadow" x="384" y="20" width="150" height="40"/>
+                  <rect class="d-box" x="380" y="16" width="150" height="40"/>
+                  <text class="d-title" x="455" y="42" text-anchor="middle">camera</text>
+
+                  <!-- lifelines -->
+                  <line class="d-life" x1="105" y1="56" x2="105" y2="1020"/>
+                  <line class="d-life" x1="455" y1="56" x2="455" y2="1020"/>
+
+                  <!-- camera radio bar -->
+                  <rect class="d-band--ble" x="448" y="60" width="14" height="150"/>
+                  <rect class="d-box d-line--dash" x="448" y="210" width="14" height="80"/>
+                  <rect class="d-band--wifi" x="448" y="290" width="14" height="340"/>
+                  <rect class="d-box d-line--dash" x="448" y="630" width="14" height="86"/>
+                  <rect class="d-band--ble" x="448" y="716" width="14" height="230"/>
+                  <text class="d-muted" x="470" y="78">BLE up</text>
+                  <text class="d-muted" x="470" y="254">switching</text>
+                  <text class="d-muted" x="470" y="308">Wi-Fi up</text>
+                  <text class="d-muted" x="470" y="678">switching</text>
+                  <text class="d-muted" x="470" y="736">BLE up</text>
+
+                  <!-- app state pills -->
+                  <rect class="d-pill d-pill--ble" x="78" y="66" width="54" height="26"/>
+                  <text class="d-label d-text--paper" x="105" y="84" text-anchor="middle">BLE</text>
+
+                  <!-- 1. wifi.up -->
+                  <line class="d-line" x1="112" y1="118" x2="446" y2="118" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="112" text-anchor="middle">cmd: request(id, "wifi.up")</text>
+                  <text class="d-muted" x="279" y="132" text-anchor="middle">or "contact" for the full contact sequence</text>
+                  <!-- 2. handoff rsp -->
+                  <line class="d-line" x1="448" y1="160" x2="114" y2="160" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="154" text-anchor="middle">rsp {"handoff":"wifi","back_in_s":N}</text>
+                  <!-- 3. bye -->
+                  <line class="d-line" x1="448" y1="194" x2="114" y2="194" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="188" text-anchor="middle">evt {"ev":"bye","reason":"handoff"}</text>
+                  <text class="d-muted" x="279" y="208" text-anchor="middle">then the camera terminates the link</text>
+                  <rect class="d-pill" x="66" y="214" width="78" height="26"/>
+                  <text class="d-label" x="105" y="232" text-anchor="middle">HANDOFF</text>
+                  <text class="d-muted" x="105" y="256" text-anchor="middle">listen udp :8267</text>
+
+                  <!-- camera notes -->
+                  <rect class="d-box d-box--bone" x="196" y="226" width="240" height="58"/>
+                  <text class="d-text" x="208" y="246">dusty_ble_stop()</text>
+                  <text class="d-muted" x="208" y="262">nimble_port_stop + deinit</text>
+                  <text class="d-muted" x="208" y="277">BT controller IDLE, asserted</text>
+                  <rect class="d-box d-box--bone" x="196" y="296" width="240" height="58"/>
+                  <text class="d-text" x="208" y="316">esp_wifi: join hotspot</text>
+                  <text class="d-muted" x="208" y="332">dusty_control :8266 up</text>
+                  <text class="d-muted" x="208" y="347">beacon task, once a second</text>
+
+                  <!-- 4. beacon -->
+                  <line class="d-line d-line--dash" x1="448" y1="384" x2="114" y2="384" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="378" text-anchor="middle">udp :8267 {"dc":1,"device","ip","port"}</text>
+                  <text class="d-muted" x="279" y="398" text-anchor="middle">the app never asks for an IP</text>
+                  <!-- 5. GET /status -->
+                  <line class="d-line" x1="112" y1="428" x2="446" y2="428" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="422" text-anchor="middle">GET /status → 200 {"radio":"wifi",…}</text>
+                  <text class="d-muted" x="279" y="442" text-anchor="middle">≈ 2 s after the tap (measured)</text>
+                  <rect class="d-pill d-pill--wifi" x="76" y="450" width="58" height="26"/>
+                  <text class="d-label d-text--paper" x="105" y="468" text-anchor="middle">WIFI</text>
+                  <!-- 6. poll -->
+                  <line class="d-line d-line--thin" x1="112" y1="500" x2="446" y2="500" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="494" text-anchor="middle">GET /status every 2 s</text>
+                  <text class="d-muted" x="279" y="514" text-anchor="middle">ble_back_in_s · drain {sent,pending,failed}</text>
+                  <!-- 7. data -->
+                  <line class="d-line d-line--thin" x1="112" y1="544" x2="446" y2="544" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="538" text-anchor="middle">GET /spool · /thumb · /stream (view)</text>
+                  <text class="d-muted" x="279" y="558" text-anchor="middle">in contact mode the camera drains instead</text>
+                  <!-- 8. POST /ble -->
+                  <line class="d-line" x1="112" y1="590" x2="446" y2="590" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="584" text-anchor="middle">POST /ble</text>
+                  <line class="d-line" x1="448" y1="620" x2="114" y2="620" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="614" text-anchor="middle">{"ok":true,"radio":"ble","in_s":2}</text>
+                  <rect class="d-pill" x="58" y="632" width="94" height="26"/>
+                  <text class="d-label" x="105" y="650" text-anchor="middle">RETURNING</text>
+
+                  <rect class="d-box d-box--bone" x="196" y="640" width="240" height="72"/>
+                  <text class="d-text" x="208" y="660">httpd stop · Wi-Fi off</text>
+                  <text class="d-muted" x="208" y="676">esp_wifi stop + deinit</text>
+                  <text class="d-muted" x="208" y="691">NimBLE re-init, advertise</text>
+                  <text class="d-muted" x="208" y="706">same address, 12 ms later</text>
+
+                  <!-- 9. reconnect -->
+                  <line class="d-line" x1="112" y1="746" x2="446" y2="746" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="740" text-anchor="middle">connectGatt(address) — no scan</text>
+                  <text class="d-muted" x="279" y="760" text-anchor="middle">3–5 s; scan by address only as fallback</text>
+                  <line class="d-line d-line--thin" x1="112" y1="792" x2="446" y2="792" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="786" text-anchor="middle">discover · notify rsp/data/evt · MTU 517</text>
+                  <line class="d-line" x1="112" y1="832" x2="446" y2="832" marker-start="url(#seq-arrow)" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="826" text-anchor="middle">hello / auth (HMAC-SHA256) → READY</text>
+                  <text class="d-muted" x="279" y="846" text-anchor="middle">≥ 30 s of BLE guaranteed after POST /ble</text>
+                  <rect class="d-pill d-pill--ble" x="78" y="856" width="54" height="26"/>
+                  <text class="d-label d-text--paper" x="105" y="874" text-anchor="middle">BLE</text>
+
+                  <!-- alt: lost -->
+                  <rect class="d-line d-line--dash" x="40" y="906" width="484" height="110" fill="none"/>
+                  <text class="d-muted" x="52" y="926">otherwise, at any point</text>
+                  <line class="d-line" x1="448" y1="956" x2="114" y2="956" marker-end="url(#seq-arrow)"/>
+                  <text class="d-label" x="279" y="950" text-anchor="middle">evt bye reason:"window" | "live"</text>
+                  <rect class="d-pill d-pill--ink" x="76" y="972" width="58" height="26"/>
+                  <text class="d-label d-text--paper" x="105" y="990" text-anchor="middle">LOST</text>
+                  <text class="d-muted" x="279" y="990" text-anchor="middle">"Lost — press the camera's button"</text>
+                </svg>
+                <p class="figure-note">Bench: 10 cycles without a reboot, twice, on the bench firmware; 21 board cycles with internal heap drift ≤ 300 B. On the field firmware the full cycle has passed once.</p>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <section id="alone" aria-labelledby="alone-title">
+          <div class="wrap">
+            <div class="section-heading">
+              <div><p class="kicker">Without a phone app</p><h2 id="alone-title">The button still works on its own.</h2></div>
+              <p class="section-intro">Most of the camera's life has no phone in it. Wakes judge and spool; a button press or a cold boot opens a window; if nobody links, the camera contacts the server by itself.</p>
+            </div>
+            <div class="doc-grid">
+              <div class="prose">
+                <ol>
+                  <li><strong>Wake, judge, spool.</strong> Timer and motion wakes capture, run the on-device gate, and record kept frames and their sidecar JSON to the SD spool. No radio is started.</li>
+                  <li><strong>Window.</strong> A button press (a GPIO0 wake from deep sleep), a cold boot, a first boot after provisioning, or a pending-verify firmware image runs <code>radio_window_run()</code>. Provisioned: BLE advertises for 120 s. If a phone links it can extend the window and hand off; a linked phone that goes quiet for <code>contact_idle_s</code> ends it.</li>
+                  <li><strong>Self-contact.</strong> No phone by the deadline: BLE is stopped and <code>contact_run(contact)</code> joins the hotspot named in the camera's identity for up to <code>hotspot_join_s</code>.</li>
+                  <li><strong>Clock, announce, firmware.</strong> <code>GET /config/&lt;device&gt;</code> is the first request; the server's <code>Date</code> sets the RTC and <code>clock_skew_s</code> is recorded. One announce telemetry goes to <code>POST /telemetry/&lt;device&gt;</code>. <code>GET /firmware/&lt;device&gt;/version</code> is checked before any config is applied — firmware first, then config.</li>
+                  <li><strong>Config push or pull.</strong> If tuning was edited over BLE (<code>cfg_src = ble</code>) the camera does <code>POST /config/&lt;device&gt;</code> with <code>{base, config, schema}</code>; the server accepts only if its <code>cfg</code> equals <code>base</code>, otherwise answers 409 with the current config and the camera applies that. Otherwise the pulled config is applied and stored.</li>
+                  <li><strong>Drain.</strong> Ranked spool frames up to <code>upload_cap</code>, then debug frames, each as <code>POST /blob/&lt;device&gt;/frame</code> with the meta in <code>X-Meta</code>, through the blob gate to <code>ingest</code>; telemetry every <code>telemetry_s</code> meanwhile. Accepted frames are deleted from the card.</li>
+                  <li><strong>Serve, then leave.</strong> The <code>:8266</code> control plane stays up (and keeps beaconing) until <code>contact_idle_s</code> passes with no request, or <code>POST /ble</code>, or <code>live</code>. Wi-Fi is stopped and de-initialised, the camera de-initialised, and the board deep-sleeps.</li>
+                </ol>
+              </div>
+              <div>
+                <div class="callout"><p><strong>The camera is the config sync agent.</strong> The app edits tier-2 tuning over BLE into NVS and the camera carries the change to the server at its next contact — so an edit made in airplane mode shows up on the device page the next time the owner walks into coverage and taps Contact. The setup page on the board still edits nothing.</p></div>
+                <div class="callout"><p><strong>Provisioning without USB</strong> is designed the same way: a blank fleet image advertises <code>dc-new-&lt;mac4&gt;</code>, the app writes identity into NVS with <code>prov.set</code>, and the camera restarts as its new id and contacts. See the status table — this path has not been run on hardware yet.</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="status" aria-labelledby="status-title">
+          <div class="wrap">
+            <div class="section-heading">
+              <div><p class="kicker">What is proven</p><h2 id="status-title">On the bench, on the hardware, and not yet.</h2></div>
+              <p class="section-intro">From <code>docs/phone_app_status.md</code> (updated 2026-09-16). “Pass” means measured on the XIAO and the Pixel 6; “once” means it worked but was not repeated; “open” means not run.</p>
+            </div>
+            <table class="status-table">
+              <thead><tr><th scope="col">Claim</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>
+              <tbody>
+                <tr><td>Sequential radios on ESP-IDF 5.5 (P0.1b)</td><td><span class="verdict verdict--pass">Pass</span></td><td>BT controller idle every time after <code>dusty_ble_stop</code>; re-advertising 12 ms after Wi-Fi off; 21 board cycles with internal-heap drift ≤ 300 B; Cycle ×10 from the app 10/10, twice (bench firmware).</td></tr>
+                <tr><td>BLE transfers (P0.1a)</td><td><span class="verdict verdict--pass">Pass</span></td><td>Thumb/preview 65–85 KB/s at 244 B frames, 40+/40+ CRC-ok, heap byte-identical across 20 camera init/deinit cycles; 144 KB internal free with NimBLE up and the camera initialised (gate asked for ≥ 80 KB).</td></tr>
+                <tr><td>Internal RAM per radio state</td><td><span class="verdict verdict--pass">Measured</span></td><td>Boot 210 KB, BLE 166 KB (156 KB after any Wi-Fi phase, a one-time ≈ 10 KB), BLE + camera 144 KB, Wi-Fi 144 KB, Wi-Fi + httpd 134 KB.</td></tr>
+                <tr><td>Field firmware: window, auth, spool, thumbnail</td><td><span class="verdict verdict--pass">Pass</span></td><td>Cold boot opens the window; owner-key auth; <code>time.set</code>; Shoot → <code>spool/9/000000.jpg</code> → <code>spool.list</code> → 5.7 KB thumb over BLE at 32 KB/s.</td></tr>
+                <tr><td>Field firmware: handoff cycle</td><td><span class="verdict verdict--once">Once</span></td><td><code>wifi.up</code> → hotspot → beacon → <code>/status</code> 200 → <code>POST /ble</code> → re-linked. The 10-cycle proof was on the bench firmware.</td></tr>
+                <tr><td>BLE config edit persists and syncs (P1.1a, P1.1b)</td><td><span class="verdict verdict--pass">Pass</span></td><td><code>period_s</code> 30 → 45 survives sleep/wake; push accepted at the next self-contact (<code>base=1 current=1 → cfg=2</code>); a server-side edit first gave 409 and the camera ran the server's value.</td></tr>
+                <tr><td>Button-only contact, no phone (P1.3)</td><td><span class="verdict verdict--pass">Pass ×2</span></td><td>BOOT press in deep sleep → 120 s window → self-contact done at 262.8 s, <code>sent=1 failed=0</code>. GPIO0 wake from deep sleep runs the app, not download mode (XIAO gate 1).</td></tr>
+                <tr><td>Field provisioning of a blank camera (P1.2)</td><td><span class="verdict verdict--open">Open</span></td><td>Not run. Blockers from review are fixed (<code>--blank</code> is verifiable; <code>first_contact</code> opens a window after restart); the recipe is in the status doc.</td></tr>
+                <tr><td>Drain throughput with trimmed Wi-Fi buffers (P1.4)</td><td><span class="verdict verdict--open">Open</span></td><td>Not run; needs a ≥ 200-frame spool.</td></tr>
+                <tr><td><code>wifi.scan</code> beside BLE</td><td><span class="verdict verdict--once">Partial</span></td><td>Link survived, 8 APs in 6.7 s, −9 KB internal afterwards; whether that cost is one-time or per scan is unknown.</td></tr>
+                <tr><td>Wi-Fi viewing polish, app polish, field sessions (P2–P4)</td><td><span class="verdict verdict--open">Open</span></td><td>Frames grid, MJPEG view, full-res over HTTP, mDNS, the local-only-hotspot experiment and the two field sessions are planned, not built or run.</td></tr>
+              </tbody>
+            </table>
+            <p class="figure-note" style="margin-top: 1.2rem;">One honest footnote: on 2026-09-15 the field firmware was found crash-looping at the first drain (a main-task stack overflow, ~3.4 KB past a 12 KB stack). It was fixed on 2026-09-16 — stack to 20 KB, large locals moved to PSRAM, heap guards at phase boundaries — and a full contact, sleep and 31 warm timer wakes in 30 min were verified afterwards. The P1.3 pass above is on the fixed image.</p>
+          </div>
+        </section>
+
+        <section class="manifest" aria-labelledby="manifest-title">
+          <div class="wrap manifest-grid">
+            <div><p class="kicker">Sources</p><h2 id="manifest-title">Read the ground truth.</h2><p class="section-intro" style="margin-top: 1rem;">Everything above is a summary. These are the files it was drawn from.</p></div>
+            <ul class="link-list">
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/docs/phone_app_plan.md">Plan: design, GATT protocol, phases <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/docs/phone_app_status.md">Status log: gates and measurements <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/phone/README.md">App README: components and bench <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/runtime/espidf/components/dusty_ble/include/dusty_ble.h">Firmware: dusty_ble component <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/runtime/espidf/components/dusty_ble/include/ble_frame.h">Firmware: wire framing <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/cameras/xiaocam1/software/app/main/radio.c">Firmware: radio state machine <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/docs/camera_standard.md">Camera standard: the server contract <span>→</span></a></li>
+              <li><a href="../index.html">Back to the DustyCam landing page <span>→</span></a></li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer"><div class="wrap footer-row"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">◉</span>dustycam</a><p>Open hardware + open software for useful field reports.</p><a href="https://github.com/owlmoshpit/dusty-cam">github.com/owlmoshpit/dusty-cam ↗</a></div></footer>
+    </div>
+    <script>
+      const toggle = document.querySelector('.nav-toggle');
+      const nav = document.querySelector('.site-nav');
+      toggle.addEventListener('click', () => {
+        const open = nav.dataset.open === 'true';
+        nav.dataset.open = String(!open);
+        toggle.setAttribute('aria-expanded', String(!open));
+        toggle.textContent = open ? 'Menu' : 'Close';
+      });
+      nav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+        nav.dataset.open = 'false';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.textContent = 'Menu';
+      }));
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && nav.dataset.open === 'true') {
+          nav.dataset.open = 'false';
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.textContent = 'Menu';
+          toggle.focus();
+        }
+      });
+    </script>
+  </body>
+</html>

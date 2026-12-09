@@ -1,0 +1,9 @@
+.DS_Store
+.env
+
+# The flashable image is fetched from the firmware release, never committed.
+# scripts/pin_firmware.py records which one; scripts/fetch_firmware.py gets it.
+firmware/*/*.bin
+
+# make dist output
+dist/

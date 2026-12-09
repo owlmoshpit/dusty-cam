@@ -1,0 +1,36 @@
+{
+  "audit": false,
+  "battery_mv": 4123,
+  "buffered": true,
+  "cfg": 3,
+  "clock": "set",
+  "det": [
+    {
+      "conf": 0.81,
+      "label": "raccoon"
+    }
+  ],
+  "detected": [
+    "raccoon"
+  ],
+  "diff": 0.0421,
+  "experimental_flag": true,
+  "gate": 0.02,
+  "h": 1200,
+  "heartbeat": false,
+  "ip": "192.0.2.20",
+  "lum": 55,
+  "mode": "live",
+  "night_s": 0,
+  "score": 12.5,
+  "sensor_pack": {
+    "humidity": 38,
+    "tempC": 21.4
+  },
+  "seq": 42,
+  "ts": 1790000000,
+  "v": "v20261001-000000",
+  "w": 1600,
+  "why": "motion",
+  "wifi_rssi": -61
+}

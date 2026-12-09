@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "board": "Seeed Studio XIAO ESP32S3 Sense",
+  "firmware": "DustyCam wildlife camera",
+  "version": "v20260922-000000",
+  "file": "xiao-wildlife-v20260922-000000.bin",
+  "bytes": 2379168,
+  "sha256": "4a6f17171e160eeb6a80384e67cda0906a8214f4c49cfffb1b8c7921c3feff8d",
+  "full_chip_erase": true,
+  "provision_after_flash": "DustyCam Android app over BLE",
+  "source_flash_map": {
+    "0x0": "bootloader/bootloader.bin",
+    "0xc000": "partition_table/partition-table.bin",
+    "0x13000": "ota_data_initial.bin",
+    "0x20000": "xiaocam1.bin"
+  },
+  "release_tag": "xiaocam1-v20260922-000000",
+  "release_repo": "owlmoshpit/dusty-cam"
+}

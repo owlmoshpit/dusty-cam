@@ -1,0 +1,55 @@
+# Generic rules for the whole repo. Subtrees add their own (firmware/, phone/,
+# hub/, site/ each have a .gitignore); firmware's is deliberately broad (*.json,
+# *.png, ...) and must stay scoped to firmware/.
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv
+.venv-*
+.mypy_cache/
+.ruff_cache/
+
+# Build output
+build/
+dist/
+*.o
+*.so
+*.elf
+*.map
+*.uf2
+*.bin
+*.apk
+*.idsig
+
+# Secrets and local state: never committed
+.env
+*.env
+secrets.py
+secrets.toml
+sdkconfig.secrets
+*.db
+*.db-wal
+*.db-shm
+keystore/
+
+# CAD build products (regenerated from *.step.py sources); vendor reference
+# models under ref/ are inputs and stay tracked.
+*.step
+*.stp
+*.stl
+*.3mf
+*.glb
+!**/ref/*.step
+!**/ref/*.stp
+!**/ref/*.STEP
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.vscode/
+.idea/

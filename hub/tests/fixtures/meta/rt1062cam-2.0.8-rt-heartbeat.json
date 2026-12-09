@@ -1,0 +1,16 @@
+{
+  "buffered": false,
+  "cfg": 4,
+  "detected": [],
+  "diff": 0.01799,
+  "gate": 0.04,
+  "h": 1944,
+  "heartbeat": true,
+  "ip": "192.0.2.10",
+  "mode": "live",
+  "seq": 126,
+  "ts": 1788478790,
+  "v": "2.0.8-rt",
+  "w": 2592,
+  "why": "heartbeat"
+}

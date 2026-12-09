@@ -1,0 +1,11 @@
+services:
+  landing:
+    image: ${LANDING_IMAGE:-dusty-cam-landing:local}
+    build: .
+    ports:
+      - "127.0.0.1:${LANDING_PORT:-18081}:8080"
+    read_only: true
+    tmpfs:
+      - /config
+      - /data
+    restart: unless-stopped

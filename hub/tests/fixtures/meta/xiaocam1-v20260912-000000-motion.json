@@ -1,0 +1,27 @@
+{
+  "buffered": true,
+  "cfg": 2,
+  "clock": "set",
+  "det": [
+    {
+      "conf": 0.96,
+      "label": "animal"
+    }
+  ],
+  "detected": [
+    "scissors"
+  ],
+  "diff": 0.023,
+  "gate": 0.02,
+  "h": 1200,
+  "heartbeat": false,
+  "ip": "0.0.0.0",
+  "lum": 30,
+  "mode": "live",
+  "score": 196.68,
+  "seq": 100,
+  "ts": 1789950291,
+  "v": "v20260912-000000",
+  "w": 1600,
+  "why": "motion"
+}

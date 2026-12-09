@@ -1,0 +1,8 @@
+# path-glob<TAB>regex<TAB>reason. Exceptions to the built-in patterns only;
+# denylist hits cannot be allowlisted.
+firmware/cameras/*	usb-MicroPython_[A-Za-z_]*\*-if00	vendor/product by-id glob; the serial is a wildcard
+firmware/cameras/n6cam/software/host/convert_gate.sh	default@neuralart\.json	stedgeai option syntax (profile@file), not an address
+firmware/cameras/xiaocam1/software/app/dependencies.lock	(component|manifest)_hash: [0-9a-f]{64}	ESP-IDF component manager content hashes
+phone/src/com/dustycam/phone/Prefs.java	"d2759966293ad602e12d68ec8a712703141a998ca2abf18e447fd11dc9630139"	public DEV bench BLE key: SHA-256 of a public string, documented as not a secret
+phone/tests/CryptoTest.java	b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7	RFC 4231 HMAC-SHA-256 test vector
+site/firmware/*/SHA256SUMS	^[0-9a-f]{64}  [A-Za-z0-9._-]+\.bin$	sha256sum output for the pinned release binary

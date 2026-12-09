@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#e9dfcd">
+    <meta name="description" content="DustyCam makes a working wildlife camera that reports detections via LoRa, a radar speed camera in build, and custom field applications with open hardware and software.">
+    <title>DustyCam — Field cameras that report what matters</title>
+    <style>
+      :root {
+        --bone: #e9dfcd;
+        --paper: #fbf6ed;
+        --ink: #292925;
+        --muted: #5d594f;
+        --line: #bfb49f;
+        --clay: #934333;
+        --clay-deep: #703022;
+        --sage: #667258;
+        --sage-deep: #42503d;
+        --grid: rgba(41, 41, 37, .075);
+        --radius: 2px;
+        --shadow: 5px 5px 0 var(--ink);
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bone);
+        color: var(--ink);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      a { color: inherit; }
+      a:focus-visible, button:focus-visible { outline: 3px solid var(--clay-deep); outline-offset: 4px; }
+      .page { overflow: hidden; }
+      .wrap { width: min(1160px, calc(100% - 40px)); margin: 0 auto; }
+      .eyebrow, .kicker {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        color: var(--muted);
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+      }
+      .eyebrow::before, .kicker::before { width: 22px; height: 2px; background: var(--clay); content: ""; }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        padding: .7rem 1rem;
+        border: 2px solid var(--ink);
+        border-radius: var(--radius);
+        background: var(--clay);
+        box-shadow: 3px 3px 0 var(--ink);
+        color: var(--paper);
+        font-size: .82rem;
+        font-weight: 800;
+        letter-spacing: .03em;
+        text-decoration: none;
+        text-transform: uppercase;
+        transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+      }
+      .button:hover { background: var(--clay-deep); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+      .button--quiet { background: transparent; box-shadow: none; color: var(--ink); }
+      .button--quiet:hover { background: var(--paper); }
+
+      .site-header { border-bottom: 1px solid var(--line); }
+      .masthead {
+        display: flex;
+        min-height: 76px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+      }
+      .brand { display: inline-flex; align-items: center; gap: .62rem; color: var(--ink); font-size: 1.2rem; font-weight: 900; letter-spacing: -.06em; text-decoration: none; }
+      .brand-mark { display: grid; width: 28px; height: 28px; place-items: center; border: 2px solid var(--ink); background: var(--clay); color: var(--paper); }
+      .brand-mark svg { width: 19px; height: 19px; }
+      .nav-list { display: flex; align-items: center; gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
+      .nav-list a { font-size: .78rem; font-weight: 700; text-decoration: none; text-transform: uppercase; }
+      .nav-list a:not(.button) { border-bottom: 2px solid transparent; padding: .35rem 0; }
+      .nav-list a:not(.button):hover { border-bottom-color: var(--clay); }
+      .nav-toggle { display: none; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+
+      .hero { position: relative; padding: clamp(3.6rem, 9vw, 8rem) 0 4rem; }
+      .hero::before {
+        position: absolute; z-index: -1; inset: 0 0 auto; height: 100%; opacity: .7;
+        background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+        background-position: center; background-size: 38px 38px; content: "";
+        mask-image: linear-gradient(to bottom, black, transparent 78%);
+      }
+      .hero-grid { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(380px, .98fr); align-items: center; gap: clamp(2rem, 6vw, 6rem); }
+      h1, h2, h3, p { margin-top: 0; }
+      h1 { max-width: 700px; margin-bottom: 1.2rem; font-family: Georgia, "Times New Roman", serif; font-size: clamp(3.4rem, 7.2vw, 6.9rem); font-weight: 400; letter-spacing: -.07em; line-height: .88; }
+      h1 em { color: var(--clay-deep); font-style: normal; }
+      .hero-copy { max-width: 620px; color: #3c3732; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.12rem, 1.7vw, 1.36rem); line-height: 1.45; }
+      .hero-actions { display: flex; flex-wrap: wrap; gap: .85rem; margin-top: 2rem; }
+      .hero-note { margin-top: 1.65rem; color: var(--muted); font-size: .74rem; }
+      .hero-note strong { color: var(--ink); }
+      .camera-card { position: relative; padding: 1.1rem; border: 2px solid var(--ink); background: var(--paper); box-shadow: var(--shadow); }
+      .camera-meta { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .7rem; color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      .wildlife-feed { position: relative; margin: 0; overflow: hidden; border: 1px solid var(--line); background: var(--sage-deep); }
+      .wildlife-feed img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: center; }
+      .feed-chips { position: absolute; top: .75rem; right: .75rem; left: .75rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; pointer-events: none; }
+      .feed-chip { padding: .36rem .48rem; border: 1px solid rgba(251, 246, 237, .8); background: rgba(41, 41, 37, .78); color: var(--paper); font-size: .65rem; font-weight: 800; letter-spacing: .08em; line-height: 1; text-transform: uppercase; }
+      .feed-chip--confidence { background: rgba(112, 48, 34, .92); }
+      .elk-chart { margin: 0; padding: .9rem .15rem 0; }
+      .elk-chart figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; padding: 0 .7rem .45rem; }
+      .elk-chart figcaption strong { font-size: .76rem; letter-spacing: .04em; text-transform: uppercase; }
+      .elk-chart figcaption span { color: var(--muted); font-size: .65rem; text-align: right; }
+      .elk-chart svg { display: block; width: 100%; height: auto; }
+      .chart-grid { stroke: var(--line); stroke-width: 1; }
+      .chart-axis { stroke: var(--ink); stroke-width: 1.5; }
+      .chart-label { fill: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 24px; font-weight: 700; }
+      .chart-bar { fill: var(--clay); }
+      .chart-value { fill: var(--sage-deep); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 22px; font-weight: 900; }
+
+      .ticker { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); background: var(--sage); color: var(--paper); overflow: hidden; white-space: nowrap; }
+      .ticker-track { display: inline-flex; gap: 2.4rem; padding: .65rem 0; font-size: .73rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; animation: crawl 30s linear infinite; }
+      .ticker-track span::after { margin-left: 2.4rem; content: "✦"; }
+      @keyframes crawl { to { transform: translateX(-30%); } }
+
+      section { padding: clamp(4.5rem, 9vw, 8rem) 0; }
+      .section-heading { display: grid; grid-template-columns: 1fr minmax(260px, 420px); gap: 2rem; align-items: end; margin-bottom: 3rem; }
+      h2 { max-width: 760px; margin-bottom: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.45rem, 5vw, 4.5rem); font-weight: 400; letter-spacing: -.06em; line-height: .96; }
+      .section-intro { margin: 0; color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: 1.12rem; }
+      .rule { border: 0; border-top: 2px solid var(--ink); margin: 0; }
+
+      .principles { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+      .principle { min-height: 310px; padding: 1.45rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+      .principle-number { color: var(--clay-deep); font-size: .74rem; font-weight: 900; }
+      .principle h3 { margin: 2.9rem 0 .8rem; font-family: Georgia, "Times New Roman", serif; font-size: 2rem; font-weight: 400; letter-spacing: -.05em; line-height: 1; }
+      .principle p { max-width: 300px; color: var(--muted); font-size: .88rem; }
+
+      .specimen { background: var(--ink); color: var(--paper); }
+      .specimen .kicker { color: #d5cab9; }
+      .specimen-grid { display: grid; grid-template-columns: .78fr 1.22fr; gap: clamp(2rem, 6vw, 6rem); align-items: start; }
+      .specimen h2 { color: var(--paper); }
+      .specimen-copy { margin-top: 1.25rem; color: #d5cab9; font-family: Georgia, "Times New Roman", serif; font-size: 1.18rem; }
+      .variant-list { margin: 0; padding: 0; border-top: 1px solid #66635b; list-style: none; }
+      .variant { display: grid; grid-template-columns: 44px 1fr auto; gap: 1rem; align-items: baseline; padding: 1.2rem 0; border-bottom: 1px solid #66635b; }
+      .variant-id { color: #d8ad8c; font-size: .72rem; font-weight: 900; }
+      .variant h3 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.45rem, 2.4vw, 2.1rem); font-weight: 400; letter-spacing: -.04em; }
+      .variant-status { display: block; margin-top: .35rem; color: #c5d1b6; font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+      .variant p { max-width: 300px; margin: 0; color: #d5cab9; font-size: .78rem; text-align: right; }
+
+      .field-notes { display: grid; grid-template-columns: 1.2fr .8fr; gap: clamp(2rem, 6vw, 6rem); }
+      .pipeline { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 2rem; }
+      .pipeline::before { position: absolute; top: 18px; right: 8%; left: 8%; height: 1px; background: var(--ink); content: ""; }
+      .stage { position: relative; padding-right: .75rem; }
+      .stage-dot { display: block; width: 37px; height: 37px; margin-bottom: 1rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--bone); }
+      .stage:first-child .stage-dot { background: var(--clay); }
+      .stage b { display: block; font-size: .7rem; letter-spacing: .04em; text-transform: uppercase; }
+      .stage small { display: block; margin-top: .3rem; color: var(--muted); font-size: .68rem; line-height: 1.3; }
+      .field-notes aside { padding: 1.4rem; border: 2px solid var(--ink); background: var(--paper); box-shadow: var(--shadow); }
+      .field-notes aside h3 { margin-bottom: .65rem; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+      .field-notes aside p { color: var(--muted); font-family: Georgia, "Times New Roman", serif; font-size: 1.1rem; }
+      .field-notes aside a { font-size: .78rem; font-weight: 800; }
+
+      .manifest { border-top: 2px solid var(--ink); background: var(--paper); }
+      .manifest-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 7vw, 8rem); }
+      .manifest h2 { margin-top: .7rem; }
+      .link-list { margin: 0; padding: 0; list-style: none; }
+      .link-list li { border-bottom: 1px solid var(--line); }
+      .link-list a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.05rem 0; font-size: .88rem; font-weight: 800; text-decoration: none; }
+      .link-list a:hover { color: var(--clay-deep); }
+      .link-list span { color: var(--clay); font-size: 1.3rem; }
+
+      .site-footer { padding: 2rem 0; background: var(--ink); color: var(--paper); }
+      .site-footer .brand { color: var(--paper); }
+      .site-footer a:focus-visible { outline-color: var(--paper); }
+      .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+      .footer-row p { margin: 0; color: #d5cab9; font-size: .71rem; }
+      .footer-row a { font-size: .72rem; font-weight: 800; }
+
+      @media (max-width: 760px) {
+        .wrap { width: min(100% - 28px, 620px); }
+        .masthead { min-height: 64px; }
+        .nav-toggle { display: block; }
+        .site-nav { position: absolute; z-index: 20; top: 64px; right: 14px; left: 14px; display: none; padding: 1rem; border: 2px solid var(--ink); background: var(--paper); box-shadow: var(--shadow); }
+        .site-nav[data-open="true"] { display: block; }
+        .nav-list { flex-direction: column; align-items: stretch; gap: .2rem; }
+        .nav-list a:not(.button) { display: block; padding: .7rem 0; }
+        .nav-list .button { margin-top: .5rem; }
+        .hero { padding-top: 3.4rem; }
+        .hero-grid, .section-heading, .specimen-grid, .field-notes, .manifest-grid { grid-template-columns: 1fr; }
+        h1 { font-size: clamp(3.15rem, 15vw, 5.5rem); }
+        .feed-chips { top: .55rem; right: .55rem; left: .55rem; }
+        .elk-chart figcaption { align-items: flex-start; flex-direction: column; gap: .2rem; }
+        .elk-chart figcaption span { text-align: left; }
+        .principles { grid-template-columns: 1fr; }
+        .principle { min-height: 0; }
+        .principle h3 { margin-top: 1.4rem; }
+        .variant { grid-template-columns: 35px 1fr; }
+        .variant p { grid-column: 2; max-width: none; text-align: left; }
+        .pipeline { grid-template-columns: 1fr; gap: .1rem; margin-top: 1.5rem; }
+        .pipeline::before { top: 19px; bottom: 19px; left: 18px; width: 1px; height: auto; }
+        .stage { display: grid; grid-template-columns: 52px 1fr; padding: 0 0 .75rem; }
+        .stage-dot { grid-row: span 2; margin: 0; }
+        .stage small { margin-top: .15rem; }
+        .footer-row { align-items: flex-start; flex-direction: column; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="site-header">
+        <div class="wrap masthead">
+          <a class="brand" href="#top" aria-label="DustyCam home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+            </span>
+            dustycam
+          </a>
+          <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+          <nav class="site-nav" id="site-nav" data-open="false" aria-label="Main navigation">
+            <ul class="nav-list">
+              <li><a href="#approach">Approach</a></li>
+              <li><a href="#cameras">Cameras</a></li>
+              <li><a href="#field-notes">Field notes</a></li>
+              <li><a href="docs/phone-app.html">Phone app</a></li>
+              <li><a class="button" href="https://github.com/owlmoshpit/dusty-cam">View on GitHub ↗</a></li>
+            </ul>
+          </nav>
+        </div>
+      </header>
+
+      <main id="top">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="wrap hero-grid">
+            <div>
+              <p class="eyebrow">Working wildlife cameras · open systems</p>
+              <h1 id="hero-title">Field cameras that <em>report what matters.</em></h1>
+              <p class="hero-copy">DustyCam’s wildlife camera turns animal sightings into useful LoRa reports. Next, we’re building a radar speed camera to report measured vehicle passes the same way — and opening the same hardware and software to custom field applications.</p>
+              <div class="hero-actions">
+                <a class="button" href="#cameras">See the cameras</a>
+                <a class="button button--quiet" href="https://github.com/owlmoshpit/dusty-hardware/tree/main/n6cam/lora_hat">Inspect the LoRa build plan</a>
+              </div>
+              <p class="hero-note"><strong>Field note 01.</strong> Open hardware and software make each camera an adaptable starting point for a new field job.</p>
+            </div>
+            <div class="camera-card">
+              <div class="camera-meta"><span>DC–WILDLIFE / live field feed</span><span>Representative frame</span></div>
+              <figure class="wildlife-feed">
+                <img src="assets/elk-camera-dawn-v2.webp" alt="Representative image of a distant bull elk standing in a high-desert meadow at dawn.">
+                <div class="feed-chips" aria-label="Wildlife camera detection details">
+                  <span class="feed-chip feed-chip--confidence">Example · Elk 94%</span>
+                  <span class="feed-chip">06:42</span>
+                </div>
+              </figure>
+              <figure class="elk-chart">
+                <figcaption><strong>Elk sightings by day</strong><span>Illustrative 14 day sample</span></figcaption>
+                <svg viewBox="0 0 620 245" role="img" aria-labelledby="elk-chart-title elk-chart-desc">
+                  <title id="elk-chart-title">Elk sightings by day</title>
+                  <desc id="elk-chart-desc">An illustrative 14 day bar chart showing one to three elk sightings on alternating days and zero sightings on the days between.</desc>
+                  <line class="chart-grid" x1="66" y1="30" x2="590" y2="30"/>
+                  <line class="chart-grid" x1="66" y1="88" x2="590" y2="88"/>
+                  <line class="chart-grid" x1="66" y1="146" x2="590" y2="146"/>
+                  <line class="chart-grid" x1="66" y1="204" x2="590" y2="204"/>
+                  <rect class="chart-bar" x="73" y="88" width="22" height="116" rx="2"/>
+                  <rect class="chart-bar" x="149" y="146" width="22" height="58" rx="2"/>
+                  <rect class="chart-bar" x="225" y="30" width="22" height="174" rx="2"/>
+                  <rect class="chart-bar" x="301" y="88" width="22" height="116" rx="2"/>
+                  <rect class="chart-bar" x="377" y="146" width="22" height="58" rx="2"/>
+                  <rect class="chart-bar" x="453" y="30" width="22" height="174" rx="2"/>
+                  <rect class="chart-bar" x="529" y="88" width="22" height="116" rx="2"/>
+                  <text class="chart-value" x="84" y="78" text-anchor="middle">2</text>
+                  <text class="chart-value" x="160" y="136" text-anchor="middle">1</text>
+                  <text class="chart-value" x="236" y="21" text-anchor="middle">3</text>
+                  <text class="chart-value" x="312" y="78" text-anchor="middle">2</text>
+                  <text class="chart-value" x="388" y="136" text-anchor="middle">1</text>
+                  <text class="chart-value" x="464" y="21" text-anchor="middle">3</text>
+                  <text class="chart-value" x="540" y="78" text-anchor="middle">2</text>
+                  <line class="chart-axis" x1="66" y1="204" x2="590" y2="204"/>
+                  <text class="chart-label" x="52" y="208" text-anchor="end">0</text>
+                  <text class="chart-label" x="52" y="150" text-anchor="end">1</text>
+                  <text class="chart-label" x="52" y="92" text-anchor="end">2</text>
+                  <text class="chart-label" x="52" y="34" text-anchor="end">3</text>
+                  <text class="chart-label" x="19" y="122" text-anchor="middle" transform="rotate(-90 19 122)">SIGHTINGS</text>
+                  <text class="chart-label" x="84" y="228" text-anchor="middle">01</text>
+                  <text class="chart-label" x="160" y="228" text-anchor="middle">03</text>
+                  <text class="chart-label" x="236" y="228" text-anchor="middle">05</text>
+                  <text class="chart-label" x="312" y="228" text-anchor="middle">07</text>
+                  <text class="chart-label" x="388" y="228" text-anchor="middle">09</text>
+                  <text class="chart-label" x="464" y="228" text-anchor="middle">11</text>
+                  <text class="chart-label" x="540" y="228" text-anchor="middle">13</text>
+                </svg>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <div class="ticker" aria-hidden="true"><div class="ticker-track"><span>Working wildlife detections</span><span>Radar speed camera in build</span><span>LoRa reports</span><span>Open hardware</span><span>Open software</span><span>Working wildlife detections</span><span>Radar speed camera in build</span></div></div>
+
+        <section id="approach" aria-labelledby="approach-title">
+          <div class="wrap">
+            <div class="section-heading">
+              <div><p class="kicker">The system</p><h2 id="approach-title">Less footage. Useful reports.</h2></div>
+              <p class="section-intro">The wildlife camera notices an event, makes a local detection, and reports the useful part over LoRa instead of treating every image as the product.</p>
+            </div>
+            <div class="principles">
+              <article class="principle"><span class="principle-number">01 / IN THE OPEN</span><h3>Built to be adapted.</h3><p>Open hardware and open software let a wildlife or speed camera become the basis for a new sensor, trigger, model, or custom field application.</p></article>
+              <article class="principle"><span class="principle-number">02 / AT THE EDGE</span><h3>Report the result.</h3><p>Use a motion, radar, or other local trigger; capture the evidence; then send a concise detection or measurement by LoRa.</p></article>
+              <article class="principle"><span class="principle-number">03 / FOR THE PLACE</span><h3>Respect the field.</h3><p>Power, radio reach, weather, recovery, local storage, and setup belong in the design from the first sketch.</p></article>
+            </div>
+          </div>
+        </section>
+
+        <section class="specimen" id="cameras" aria-labelledby="cameras-title">
+          <div class="wrap specimen-grid">
+            <div><p class="kicker">The cabinet</p><h2 id="cameras-title">A working camera, one in build, and your next application.</h2><p class="specimen-copy">DustyCam is a common, inspectable way to make a purpose-built instrument — not a single locked product.</p></div>
+            <ol class="variant-list">
+              <li class="variant"><span class="variant-id">A–01</span><div><h3>Wildlife event camera</h3><small class="variant-status">Working / LoRa detections</small></div><p>Motion-gated observation turns an animal detection into a useful LoRa report, with an image retained when the evidence is needed.</p></li>
+              <li class="variant"><span class="variant-id">B–02</span><div><h3>Radar speed camera</h3><small class="variant-status">In build / LoRa reporting</small></div><p>Now in build: a solar camera that pairs a radar-triggered vehicle image with a measured pass, then reports the result by LoRa.</p></li>
+              <li class="variant"><span class="variant-id">C–03</span><div><h3>Custom field camera</h3><small class="variant-status">Open hardware + software</small></div><p>Use the open boards and software as a starting point for a new trigger, sensor, model, or result — including off-grid experiments.</p></li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="field-notes" aria-labelledby="notes-title">
+          <div class="wrap">
+            <div class="field-notes">
+              <div><p class="kicker">The common loop</p><h2 id="notes-title">Capture the evidence. Report the result.</h2><div class="pipeline" aria-label="Camera processing stages"><div class="stage"><i class="stage-dot"></i><b>Sense</b><small>Read the world.</small></div><div class="stage"><i class="stage-dot"></i><b>Trigger</b><small>Motion, radar, or schedule.</small></div><div class="stage"><i class="stage-dot"></i><b>Capture</b><small>Take the evidence.</small></div><div class="stage"><i class="stage-dot"></i><b>Judge</b><small>Make a local result.</small></div><div class="stage"><i class="stage-dot"></i><b>Report</b><small>LoRa report or safe spool.</small></div></div></div>
+              <aside><h3>Future dispatch</h3><p>The one-shot workflow is the project’s stated goal: describe the task, then build the data, model, and pipeline around it. It is not a command or a finished feature today.</p><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/STATUS.md">Read implementation status →</a></aside>
+            </div>
+          </div>
+        </section>
+
+        <section class="manifest" aria-labelledby="manifest-title">
+          <div class="wrap manifest-grid">
+            <div><p class="kicker">Field manual</p><h2 id="manifest-title">Start with the working parts.</h2></div>
+            <ul class="link-list">
+              <li><a href="https://github.com/owlmoshpit/dusty-cam">Project overview <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-hardware/tree/main/n6cam/lora_hat">Inspect the LoRa build plan <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/contracts/mesh/lines.toml">Read the LoRa report grammar <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam/blob/main/firmware/docs/camera_standard.md">Camera standard <span>→</span></a></li>
+              <li><a href="docs/phone-app.html">How the phone app works <span>→</span></a></li>
+              <li><a href="configurator/index.html">Configurator source <span>→</span></a></li>
+              <li><a href="https://github.com/owlmoshpit/dusty-cam">Source on GitHub <span>↗</span></a></li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer"><div class="wrap footer-row"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true">◉</span>dustycam</a><p>Open hardware + open software for useful field reports.</p><a href="https://github.com/owlmoshpit/dusty-cam">github.com/owlmoshpit/dusty-cam ↗</a></div></footer>
+    </div>
+    <script>
+      const toggle = document.querySelector('.nav-toggle');
+      const nav = document.querySelector('.site-nav');
+      toggle.addEventListener('click', () => {
+        const open = nav.dataset.open === 'true';
+        nav.dataset.open = String(!open);
+        toggle.setAttribute('aria-expanded', String(!open));
+        toggle.textContent = open ? 'Menu' : 'Close';
+      });
+      nav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
+        nav.dataset.open = 'false';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.textContent = 'Menu';
+        if (link.hash) {
+          const destination = document.querySelector(link.hash);
+          if (destination) {
+            destination.setAttribute('tabindex', '-1');
+            setTimeout(() => destination.focus({ preventScroll: true }), 0);
+          }
+        }
+      }));
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && nav.dataset.open === 'true') {
+          nav.dataset.open = 'false';
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.textContent = 'Menu';
+          toggle.focus();
+        }
+      });
+    </script>
+  </body>
+</html>

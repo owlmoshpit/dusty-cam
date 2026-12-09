@@ -1,0 +1,19 @@
+{
+  "buffered": true,
+  "cfg": 2,
+  "clock": "set",
+  "detected": [],
+  "diff": 0.0,
+  "gate": 0.02,
+  "h": 1200,
+  "heartbeat": false,
+  "ip": "0.0.0.0",
+  "lum": 12,
+  "mode": "live",
+  "score": 0.1,
+  "seq": 110,
+  "ts": 1789960443,
+  "v": "v20260912-000000",
+  "w": 1600,
+  "why": "interval"
+}

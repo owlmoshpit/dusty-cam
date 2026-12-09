@@ -1,0 +1,22 @@
+{
+  "buffered": false,
+  "cfg": 12,
+  "clock": "set",
+  "det": [],
+  "detected": [
+    "person"
+  ],
+  "diff": 0.5217498,
+  "gate": 0.02,
+  "h": 400,
+  "heartbeat": false,
+  "ip": "192.0.2.11",
+  "lum": 97,
+  "mode": "live",
+  "score": 0.5217498,
+  "seq": 235,
+  "ts": 1789337097,
+  "v": "2.2.2-n6",
+  "w": 640,
+  "why": "watch"
+}

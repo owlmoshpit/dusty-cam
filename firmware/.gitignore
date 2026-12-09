@@ -1,0 +1,161 @@
+data/
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Type checkers / linters
+.mypy_cache/
+.pyrightcache/
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.python-version
+
+# IDE / Editor
+.vscode/
+.idea/
+.spyproject
+.ropeproject
+
+# Sphinx docs
+docs/_build/
+doc/_build/
+site/
+
+# Django / Flask (generic)
+*.log
+instance/
+.webassets-cache
+
+# Scrapy
+.scrapy/
+
+# MkDocs
+site/
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.#*
+
+# PyTorch models
+*.pt
+
+*.json
+# Case-review markup is design intent, not a build artifact — it has to version
+# alongside the CAD source it comments on. See tools/casereview/.
+!tools/casereview/comments.json
+*.jpg
+*.png
+# ...except the phone app's resources: ic_launcher and friends are build INPUTS
+# for the APK (generated once by phone/tools/make_icons.py), not CAD
+# renders.
+!apps/**/*.png
+yolov8n.onnx
+
+# CAD build products. Regenerated from the *.step.py / caselib.py sources by
+# cadgen, and published as release assets on a <part>/vN tag. Ignored by EXTENSION, not by directory, because real
+# sources (section_*.step.py, coupon_*.step.py, _sectionlib.py) live inside
+# snaps/, print/ and review/ next to their exports.
+*.step
+*.stp
+*.stl
+*.3mf
+*.glb
+# ...except vendor/reference board models, which are INPUTS: a downloaded
+# openmv-n6.step or ada-1578-lipo-500.step cannot be regenerated from anything
+# in this repo.
+!**/ref/*.step
+!**/ref/*.stp
+!**/ref/*.STEP
+
+# Device credentials — deployed to boards, never committed.
+# (secrets_example.py / sdkconfig.defaults are the safe templates and DO get tracked.)
+secrets.py
+sdkconfig.secrets
+# ESP-IDF: regenerated from sdkconfig.defaults + sdkconfig.secrets, embeds credentials
+sdkconfig
+
+# ESP-IDF regenerables (dependencies.lock pins them)
+managed_components/
+.idf_component_cache/
+# archived databases / firmware binaries ride on disk, not in git
+*.db
+*.uf2
+*.bin
+*.npy
+sdkconfig.old
+
+# camera standard: generated bundles and per-board secrets
+cameras/*/software/build/
+cameras/*/software/app/secrets.py
+
+# CAD generator caches and downloaded reference meshes (re-fetchable)
+__cadgen__/
+cameras/*/case/ref/*.glb
+cameras/*/hardware/case/ref/*.glb
+
+# CAD viewer caches (hidden GLB next to each STEP)
+.*.step.glb

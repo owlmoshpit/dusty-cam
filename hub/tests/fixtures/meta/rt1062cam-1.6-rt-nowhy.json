@@ -1,0 +1,12 @@
+{
+  "buffered": false,
+  "detected": [],
+  "diff": 0.0,
+  "gate": 0.04,
+  "h": 1944,
+  "heartbeat": true,
+  "ip": "192.0.2.10",
+  "ts": 1788412630,
+  "v": "1.6-rt",
+  "w": 2592
+}

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Install DustyCam wildlife-camera firmware on a Seeed XIAO ESP32S3 Sense over USB.">
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    <title>Flash a XIAO wildlife camera · DustyCam</title>
+    <script type="module" src="../assets/vendor/esp-web-tools-10.4.0/install-button.js"></script>
+    <style>
+      :root { --ink:#29261f; --paper:#eee6d7; --card:#f7f1e6; --dust:#a95f3a; --sage:#66705a; --line:#c9bda8; --muted:#71695d; --esp-tools-button-color:#a95f3a; --esp-tools-button-text-color:#fffaf1; --esp-tools-button-border-radius:2px; }
+      * { box-sizing:border-box; }
+      html { background:var(--paper); color:var(--ink); font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; line-height:1.55; }
+      body { margin:0; }
+      a { color:inherit; }
+      .wrap { width:min(1080px,calc(100% - 2rem)); margin:auto; }
+      header { border-bottom:1px solid var(--line); }
+      .mast { min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+      .brand { text-decoration:none; text-transform:lowercase; font-weight:800; letter-spacing:-.04em; font-size:1.15rem; }
+      .back { color:var(--muted); font-size:.82rem; }
+      main { padding:clamp(3rem,8vw,7rem) 0 5rem; }
+      .eyebrow,.status { text-transform:uppercase; letter-spacing:.12em; font-size:.72rem; font-weight:800; }
+      .eyebrow { color:var(--dust); }
+      h1 { max-width:850px; margin:.6rem 0 1rem; font-family:Georgia,serif; font-weight:500; font-size:clamp(2.6rem,7vw,5.7rem); line-height:.96; letter-spacing:-.055em; }
+      .intro { max-width:740px; color:#504a40; font-size:clamp(1rem,2vw,1.2rem); }
+      .layout { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(280px,.65fr); gap:1.25rem; margin-top:2.5rem; align-items:start; }
+      .panel { border:1px solid var(--line); background:rgba(247,241,230,.72); padding:clamp(1.25rem,3vw,2.2rem); }
+      .status { display:inline-flex; color:#6d4b31; background:#e4d3b9; padding:.35rem .55rem; margin-bottom:1rem; }
+      h2 { margin:.2rem 0 1rem; font-family:Georgia,serif; font-size:clamp(1.7rem,3vw,2.4rem); font-weight:500; }
+      .install { margin:1.6rem 0; padding:1.25rem; border:1px solid #b49a7e; background:#e8d7bf; }
+      .install p { margin:.8rem 0 0; color:#5b5042; font-size:.82rem; }
+      .flash-button { appearance:none; border:0; background:var(--dust); color:#fffaf1; padding:.9rem 1.15rem; font:800 .86rem/1 ui-monospace,SFMono-Regular,Menlo,monospace; text-transform:uppercase; letter-spacing:.07em; cursor:pointer; }
+      .unsupported { display:block; padding:.8rem; border:1px solid #b46b51; color:#743924; background:#f1d8c8; }
+      ol { margin:1.2rem 0 0; padding-left:1.35rem; }
+      li { margin:.85rem 0; padding-left:.3rem; }
+      .facts { list-style:none; padding:0; margin:0; }
+      .facts li { display:flex; justify-content:space-between; gap:1rem; padding:.75rem 0; margin:0; border-bottom:1px solid var(--line); font-size:.78rem; }
+      .facts span:first-child { color:var(--muted); }
+      .warning { margin-top:1rem; border-left:3px solid var(--dust); padding:.1rem 0 .1rem 1rem; color:#5e493a; }
+      details { margin-top:1.2rem; border-top:1px solid var(--line); padding-top:1rem; }
+      summary { cursor:pointer; font-weight:800; }
+      code { background:#ded3c2; padding:.08rem .25rem; }
+      footer { border-top:1px solid var(--line); padding:1.5rem 0; color:var(--muted); font-size:.75rem; }
+      @media (max-width:760px) { .layout { grid-template-columns:1fr; } .mast { min-height:60px; } }
+    </style>
+  </head>
+  <body>
+    <header><div class="wrap mast"><a class="brand" href="../">◉ dustycam</a><a class="back" href="../">← Back to the field cameras</a></div></header>
+    <main>
+      <div class="wrap">
+        <p class="eyebrow">USB field setup · XIAO ESP32-S3 Sense</p>
+        <h1>Flash your wildlife camera from the browser.</h1>
+        <p class="intro">Connect a Seeed Studio XIAO ESP32S3 Sense with a data-capable USB-C cable. The installer writes a credential-free DustyCam image; you add the camera’s identity and network access afterward with DustyPhone.</p>
+        <div class="layout">
+          <section class="panel" aria-labelledby="install-title">
+            <span class="status">Developer preview · physical release gate pending</span>
+            <h2 id="install-title">Install DustyCam</h2>
+            <p>This image is only for the <strong>Seeed Studio XIAO ESP32S3 Sense</strong> with its OV3660 camera board, 8 MB flash, and 8 MB octal PSRAM.</p>
+            <div class="install">
+              <esp-web-install-button manifest="../firmware/xiao-wildlife/manifest.json">
+                <button class="flash-button" slot="activate" type="button">Connect &amp; install</button>
+                <span class="unsupported" slot="unsupported">This browser cannot access USB serial. Use current Chrome, Edge, or Firefox 151+ on a desktop computer.</span>
+                <span class="unsupported" slot="not-allowed">USB flashing requires HTTPS. Open the secure DustyCam site rather than its HTTP preview.</span>
+              </esp-web-install-button>
+              <p>When asked for a port, choose the XIAO’s “USB JTAG/serial debug unit.” Keep this tab open until installation completes.</p>
+            </div>
+            <div class="warning"><strong>This erases the entire onboard flash.</strong> Existing firmware, NVS identity, Wi-Fi credentials, and settings are removed. Files on the microSD card are not part of this operation.</div>
+            <ol>
+              <li>Disconnect batteries and other power. Plug the XIAO directly into the computer with a short, known-good USB data cable.</li>
+              <li>Select <strong>Connect &amp; install</strong>, choose the XIAO USB serial/JTAG port, and approve the erase and installation.</li>
+              <li>After the success message, unplug and reconnect USB. The blank camera should advertise over BLE as <code>dc-new-…</code>.</li>
+              <li>Open DustyPhone, select the new camera, and provision its identity and network credentials.</li>
+            </ol>
+            <details><summary>If the browser cannot connect</summary><p>Close serial monitors and other apps using the port. Hold the XIAO’s BOOT button while connecting USB; if necessary, keep holding BOOT, tap RESET once, release BOOT, and try again.</p></details>
+          </section>
+          <aside class="panel" aria-labelledby="release-title">
+            <h2 id="release-title">Release facts</h2>
+            <ul class="facts">
+              <li><span>Board</span><strong>XIAO ESP32S3 Sense</strong></li>
+              <li><span>Firmware</span><strong id="release-version">v20260922-000000</strong></li>
+              <li><span>Image</span><strong>Merged factory BIN</strong></li>
+              <li><span>Flash mode</span><strong>DIO · 80 MHz · 8 MB</strong></li>
+              <li><span>Identity</span><strong>Blank / BLE provisioned</strong></li>
+              <li><span>Installer</span><strong>ESP Web Tools 10.4.0</strong></li>
+            </ul>
+            <p class="warning">The browser package and credential checks pass. The XIAO firmware repository still marks the complete wildlife firmware as awaiting its first physical release-gate flash; use this preview for bench validation before field deployment.</p>
+            <p><a href="../docs/phone-app.html">How DustyPhone provisioning works →</a></p>
+            <p><a href="../firmware/xiao-wildlife/SHA256SUMS">Firmware checksum →</a></p>
+            <p><a href="https://github.com/owlmoshpit/dusty-cam/tree/main/firmware/cameras/xiaocam1">Firmware source ↗</a></p>
+          </aside>
+        </div>
+      </div>
+    </main>
+    <footer><div class="wrap">Open hardware + open software for useful field reports.</div></footer>
+  </body>
+</html>

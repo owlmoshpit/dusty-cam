@@ -1,0 +1,26 @@
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	@health path /healthz
+	respond @health "ok" 200
+
+	@html path / /*/ /*.html /*/*.html
+	header @html Cache-Control "no-cache"
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	@firmware path /firmware/*.bin /firmware/*/*.bin
+	header @firmware Cache-Control "public, max-age=31536000, immutable"
+	header @firmware Content-Type "application/octet-stream"
+	header @firmware X-Content-Type-Options "nosniff"
+
+	@manifest path /firmware/*/manifest.json /firmware/*/release.json
+	header @manifest Cache-Control "no-cache"
+
+	@hidden path /flash/* /firmware/*
+	header @hidden X-Robots-Tag "noindex, nofollow, noarchive"
+
+	file_server
+}
